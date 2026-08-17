@@ -9,8 +9,19 @@ void main() {
   runApp(const MaterialApp(home: HomePage()));
 }
 
+/// Enum representing global actions available in the app menu.
+///
+/// - [deleteAll]: Delete all stored secure items
+/// - [isProtectedDataAvailable]: Check if protected data is available
+/// - [readALl]: Refresh and read all stored items
 enum _Actions { deleteAll, isProtectedDataAvailable, readALl }
 
+/// Enum representing actions available for individual stored items.
+///
+/// - [delete]: Remove the item from secure storage
+/// - [edit]: Modify the item's value
+/// - [containsKey]: Check if the key exists in storage
+/// - [read]: Read the item's value from storage
 enum _ItemActions { delete, edit, containsKey, read }
 
 /// Homepage of the example app of flutter_secure_storage
@@ -25,14 +36,27 @@ class HomePage extends StatefulWidget {
 /// The `HomePageState` class represents the mutable state for the `HomePage`
 /// widget. It manages the state and behavior of the user interface.
 class HomePageState extends State<HomePage> {
+  /// Instance of [FlutterSecureStorage] used for secure data operations
   late FlutterSecureStorage _storage;
 
+  /// Controller for the account name input field (iOS/macOS only)
   final TextEditingController _accountNameController =
       TextEditingController(text: AppleOptions.defaultAccountName);
 
+  /// List of items currently stored in secure storage
   final List<_SecItem> _items = [];
+
+  /// Error message to display when operations fail
   String _errorMessage = '';
 
+  /// Initializes the FlutterSecureStorage instance with platform-specific options.
+  ///
+  /// Configures:
+  /// - Android: Biometric prompt settings
+  /// - iOS/macOS: Account name, synchronization, and access control flags
+  ///
+  /// Parameters:
+  ///   [accountName]: The account name for iOS/macOS keychain (iCloud sync)
   void _initializeFlutterSecureStorage(String accountName) {
     _storage = FlutterSecureStorage(
       aOptions: const AndroidOptions(
@@ -60,6 +84,10 @@ class HomePageState extends State<HomePage> {
     );
   }
 
+  /// Updates the storage instance when the account name changes.
+  ///
+  /// Re-initializes the storage with the new account name and refreshes
+  /// the item list. Only proceeds if the account name is not empty.
   void _updateAccountName() {
     if (_accountNameController.text.isEmpty) return;
 
@@ -84,6 +112,12 @@ class HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// Reads all items from secure storage and updates the UI.
+  ///
+  /// Fetches all key-value pairs from storage, converts them to [_SecItem]
+  /// objects, sorts them numerically by key, and updates the state.
+  ///
+  /// Throws [PlatformException] if the read operation fails.
   Future<void> _readAll() async {
     try {
       final all = await _storage.readAll();
@@ -92,8 +126,7 @@ class HomePageState extends State<HomePage> {
           ..clear()
           ..addAll(all.entries.map((e) => _SecItem(e.key, e.value)))
           ..sort(
-            (a, b) => (int.tryParse(a.key) ?? 10)
-                .compareTo(int.tryParse(b.key) ?? 11),
+            (a, b) => (int.tryParse(a.key) ?? 10).compareTo(int.tryParse(b.key) ?? 11),
           );
       });
     } on PlatformException catch (e) {
@@ -101,6 +134,12 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Deletes all items from secure storage and refreshes the UI.
+  ///
+  /// This action is irreversible. After deletion, the item list is refreshed
+  /// to reflect the empty state.
+  ///
+  /// Throws [PlatformException] if the delete operation fails.
   Future<void> _deleteAll() async {
     try {
       await _storage.deleteAll();
@@ -110,6 +149,12 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Checks if protected data is available on iOS/macOS devices.
+  ///
+  /// Shows a SnackBar with the result. Green background indicates data is
+  /// protected and available, red indicates it's not available.
+  ///
+  /// This is iOS/macOS specific functionality.
   Future<void> _isProtectedDataAvailable() async {
     final scaffold = ScaffoldMessenger.of(context);
     try {
@@ -126,6 +171,12 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Adds a new random item to secure storage.
+  ///
+  /// Generates a new key using the current timestamp and a random value,
+  /// then writes it to storage and refreshes the item list.
+  ///
+  /// Throws [PlatformException] if the write operation fails.
   Future<void> _addNewItem() async {
     try {
       await _storage.write(
@@ -138,6 +189,13 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Handles platform exceptions and displays appropriate error messages.
+  ///
+  /// Provides user-friendly error messages for biometric-related errors and
+  /// other platform exceptions. Shows an alert dialog with error details.
+  ///
+  /// Parameters:
+  ///   [e]: The platform exception to handle
   void _handleInitializationError(PlatformException e) {
     String userMessage;
     final technicalDetails = e.message ?? 'Unknown error';
@@ -158,11 +216,9 @@ class HomePageState extends State<HomePage> {
         userMessage = 'Biometric authentication requires Android 9 or '
             'higher. Your device is not supported.';
       } else if (technicalDetails.contains('temporarily unavailable')) {
-        userMessage =
-            'Biometric hardware is temporarily unavailable. Please try again.';
+        userMessage = 'Biometric hardware is temporarily unavailable. Please try again.';
       } else {
-        userMessage =
-            'Biometric authentication is not available on this device.';
+        userMessage = 'Biometric authentication is not available on this device.';
       }
 
       setState(() {
@@ -193,6 +249,14 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Displays an error dialog with the given title and message.
+  ///
+  /// Uses [WidgetsBinding] to ensure the dialog is shown after the current
+  /// frame is rendered.
+  ///
+  /// Parameters:
+  ///   [title]: The dialog title
+  ///   [message]: The error message to display
   void _showErrorDialog(String title, String message) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       showDialog<void>(
@@ -309,8 +373,7 @@ class HomePageState extends State<HomePage> {
                   key: Key('popup_row_$index'),
                   onSelected: (_ItemActions action) =>
                       _performAction(action, _items[index], context),
-                  itemBuilder: (BuildContext context) =>
-                      <PopupMenuEntry<_ItemActions>>[
+                  itemBuilder: (BuildContext context) => <PopupMenuEntry<_ItemActions>>[
                     PopupMenuItem(
                       value: _ItemActions.delete,
                       child: Text(
@@ -362,6 +425,20 @@ class HomePageState extends State<HomePage> {
     );
   }
 
+  /// Performs the specified action on a secure storage item.
+  ///
+  /// Handles four types of actions:
+  /// - [_ItemActions.delete]: Removes the item from storage
+  /// - [_ItemActions.edit]: Shows dialog to edit the item's value
+  /// - [_ItemActions.containsKey]: Checks if a key exists in storage
+  /// - [_ItemActions.read]: Reads and displays a value for a given key
+  ///
+  /// Parameters:
+  ///   [action]: The action to perform
+  ///   [item]: The item to perform the action on
+  ///   [context]: The build context for dialogs and snack bars
+  ///
+  /// Throws [PlatformException] if the storage operation fails.
   Future<void> _performAction(
     _ItemActions action,
     _SecItem item,
@@ -412,6 +489,16 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  /// Displays a dialog for text input with a pre-filled key.
+  ///
+  /// Shows an alert dialog with a text field initialized to the provided key.
+  /// The user can modify the text before confirming.
+  ///
+  /// Parameters:
+  ///   [context]: The build context
+  ///   [key]: The initial text for the input field
+  ///
+  /// Returns: The text entered by the user
   Future<String> _displayTextInputDialog(
     BuildContext context,
     String key,
@@ -436,19 +523,32 @@ class HomePageState extends State<HomePage> {
     return controller.text;
   }
 
+  /// Generates a random 20-character uppercase string.
+  ///
+  /// Used to generate random values for new secure storage items.
+  /// Characters range from A-Z (ASCII 65-90).
+  ///
+  /// Returns: A random alphabetic string of length 20
   String _randomValue() {
     final rand = Random();
-    final codeUnits =
-        List<int>.generate(20, (_) => rand.nextInt(26) + 65, growable: false);
+    final codeUnits = List<int>.generate(20, (_) => rand.nextInt(26) + 65, growable: false);
 
     return String.fromCharCodes(codeUnits);
   }
 }
 
+/// A dialog widget for editing the value of a secure storage item.
+///
+/// Displays a text field pre-populated with the current item value.
+/// Returns the modified value when the Save button is pressed.
 class _EditItemWidget extends StatelessWidget {
-  _EditItemWidget(String text)
-      : _controller = TextEditingController(text: text);
+  /// Creates an [_EditItemWidget].
+  ///
+  /// Parameters:
+  ///   [text]: The initial value to display in the text field
+  _EditItemWidget(String text) : _controller = TextEditingController(text: text);
 
+  /// Controller for managing the text input
   final TextEditingController _controller;
 
   @override
@@ -476,9 +576,21 @@ class _EditItemWidget extends StatelessWidget {
   }
 }
 
+/// Represents a key-value pair stored in secure storage.
+///
+/// This class encapsulates the data structure for items displayed in the
+/// UI, combining the storage key and its associated value.
 class _SecItem {
+  /// Creates a [_SecItem].
+  ///
+  /// Parameters:
+  ///   [key]: The unique identifier for the stored item
+  ///   [value]: The value associated with the key
   const _SecItem(this.key, this.value);
 
+  /// The unique identifier for this secure storage item
   final String key;
+
+  /// The value stored for this key
   final String value;
 }
